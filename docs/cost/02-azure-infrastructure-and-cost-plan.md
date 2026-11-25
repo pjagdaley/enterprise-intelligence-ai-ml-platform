@@ -1,155 +1,268 @@
 # Enterprise Intelligence & AI/ML Platform
 
-## Azure Infrastructure and Cost Plan
+## Azure Infrastructure, Capacity and Cost Plan
 
-**Version:** 0.1 --- Planning estimate\
-**Date:** 25 November 2026\
+**Version:** 2.0\
 **Target region:** Central US (`centralus`), subject to validation\
-**Status:** No resources approved for provisioning yet
+**Architecture profile:** Production-oriented target design with a
+cost-controlled reference implementation
 
-## 1. Deployment strategy
+## 1. Infrastructure strategy
 
-The project will use a new, isolated Azure resource group and Terraform
-state. Existing Azure lab resources must not be reused, modified or
-deleted.
+The platform is designed to support enterprise deployments with
+different isolation, capacity, availability and regulatory requirements.
+The production topology is not assumed to be a single fixed SKU
+configuration. Each enterprise deployment selects a service profile
+based on workload, data classification, residency, SLOs and cost
+envelope.
 
-The intended schedule is:
+The initial banking reference implementation uses synthetic data and a
+limited development footprint. Production capacity settings must be
+established through workload modelling and performance testing.
 
--   **Before 2 December 2026:** deploy and validate non-Databricks Azure
-    components while the Azure Free Trial is active, subject to
-    available credit, service eligibility and explicit cost approval.
--   **After subscription conversion:** convert to Pay-As-You-Go and
-    verify eligibility for the Azure Databricks 14-day Premium trial.
--   **3--4 December:** deploy and integrate Databricks, if trial
-    eligibility and service quotas are confirmed.
--   **Following one day:** execute integrated validation and dismantle
-    resources that are no longer required.
+Existing Azure lab resources are not reused or modified. A new project
+resource group and protected Terraform state are used.
 
-The Databricks trial is not assumed to cover underlying Azure
-infrastructure charges. Trial eligibility, terms and remaining credits
-must be checked in the Azure portal at the time of deployment.
+## 2. Deployment profiles
 
-## 2. Proposed resource inventory
+  ---------------------------------------------------------------------------------
+  Profile                 Intended use            Architecture characteristics
+  ----------------------- ----------------------- ---------------------------------
+  Reference / development Functional engineering  Small SKUs, bounded data,
+                          and integration         scale-to-zero where suitable,
+                                                  limited retention, no HA claims
 
-  -----------------------------------------------------------------------------
-  Resource          Purpose           Deployment         Cost behaviour /
-                                      approach           control
-  ----------------- ----------------- ------------------ ----------------------
-  Resource group    Isolate project   New                No direct resource
-                    resources         project-specific   charge
-                                      group              
+  Production standard     Business-critical       Zone-aware services where
+                          enterprise workloads    supported, private networking,
+                                                  autoscaling, HA database,
+                                                  monitored backups, defined SLOs
 
-  Azure Container   Host FastAPI      Consumption where  Scale-to-zero where
-  Apps environment  services          suitable           supported; validate
-  and apps                                               minimum replicas and
-                                                         networking
+  Production regulated /  High-sensitivity or     Dedicated tenant data plane,
+  dedicated               strict isolation        isolated
+                          workloads               subscription/network/resources,
+                                                  customer-managed keys where
+                                                  required, stronger audit and
+                                                  residency controls, tested DR
+  ---------------------------------------------------------------------------------
 
-  Azure Container   Store container   Basic or suitable  Registry storage and
-  Registry          images            low tier           operations may incur
-                                                         charges
+The production profiles are design options. Actual service availability,
+regional support, quotas and SKU suitability must be confirmed before
+deployment.
 
-  Azure Database    Operational       Smallest suitable  Compute and storage
-  for PostgreSQL    database          supported SKU      charges; stop/delete
-  Flexible Server                                        behaviour and backup
-                                                         retention must be
-                                                         checked
+## 3. Resource inventory and production responsibilities
 
-  Storage account   Lake and          Standard storage,  Storage, transactions
-  with ADLS Gen2    artifacts         appropriate        and data retrieval
-                                      redundancy         charges
+  -----------------------------------------------------------------------
+  Layer                   Azure services          Production
+                                                  responsibility
+  ----------------------- ----------------------- -----------------------
+  Edge and API security   Azure Front Door, WAF,  Edge protection, API
+                          API Management (as      policy, throttling,
+                          required)               quotas, versioning and
+                                                  controlled ingress
 
-  Event Hubs        Transaction event Standard tier if   Provisioned
-  namespace         ingestion         required           throughput/capacity
-                                                         may continue billing
+  Application compute     Azure Container Apps or Stateless service
+                          AKS where justified     hosting, horizontal
+                                                  scaling, rollout and
+                                                  workload isolation
 
-  Key Vault         Secrets and keys  Standard           Operations and premium
-                                                         features may affect
-                                                         cost
+  Container supply chain  Azure Container         Private image storage,
+                          Registry                image scanning
+                                                  integration and
+                                                  controlled promotion
 
-  Microsoft Foundry LLM inference     Select an          Token or
-  model deployment                    available low-cost provisioned-capacity
-                                      model/deployment   billing depends on
-                                                         deployment type
+  Identity                Microsoft Entra ID,     Workforce/workload
+                          Managed Identities      identity, federation
+                                                  and least privilege
 
-  Azure AI Search   RAG retrieval     Smallest suitable  Provisioned search
-                                      supported tier     capacity can continue
-                                                         billing while service
-                                                         exists
+  Secrets and keys        Azure Key Vault         Secret lifecycle,
+                                                  certificates and key
+                                                  management
 
-  Application       Telemetry         Minimal ingestion  Ingestion and
-  Insights / Log                      and retention      retention can drive
-  Analytics                                              costs
+  Operational database    Azure Database for      Transactional
+                          PostgreSQL Flexible     persistence, HA,
+                          Server                  backup/PITR, connection
+                                                  management and read
+                                                  scaling where required
 
-  Azure Databricks  Spark, Delta,     Create after       DBUs and underlying
-  workspace         Unity Catalog and subscription       compute may be
-                    MLflow            transition and     separate; terminate
-                                      eligibility check  compute after use
+  Event backbone          Azure Event Hubs        Partitioned event
+                                                  ingestion, consumer
+                                                  isolation, retention
+                                                  and throughput scaling
 
-  Supporting        VNet, private     Minimum required   Private endpoints, NAT
-  networking        endpoints, DNS if topology           and related components
-                    required                             can incur ongoing
-                                                         charges
-  -----------------------------------------------------------------------------
+  Data lake               ADLS Gen2               Durable raw/curated
+                                                  data, lifecycle
+                                                  policies, access
+                                                  control and recovery
 
-## 3. Cost estimation method
+  Lakehouse               Azure Databricks,       Batch/stream
+                          Spark, Delta Lake,      processing, data
+                          Lakeflow                quality, transformation
+                                                  and feature engineering
 
-Do not treat an early planning range as a quote. Exact cost depends on
-selected SKU, region, usage, capacity, storage, redundancy, network
-topology, model deployment type and trial credits.
+  Data/AI governance      Unity Catalog           Catalog, schema, table,
+                                                  model permissions and
+                                                  lineage
 
-Before provisioning, calculate each resource using the Azure Pricing
-Calculator and verify the SKU in Central US. Record: - Resource SKU and
-region - Estimated hourly and monthly rate - Expected hours deployed -
-Expected storage and data volume - Trial-credit applicability - Deletion
-and residual-charge behaviour
+  MLOps                   MLflow, model registry  Experiment tracking,
+                          and serving             model approval,
+                                                  deployment, monitoring
+                                                  and rollback
 
-Use this formula for short-lived resources:
+  GenAI                   Microsoft Foundry       Model deployment,
+                                                  evaluation and model
+                                                  lifecycle integration
 
-`Estimated cost = hourly or usage rate × expected usage + storage + network + ancillary charges`
+  Retrieval               Azure AI Search         Indexing, hybrid/vector
+                                                  retrieval,
+                                                  replicas/partitions as
+                                                  required
 
-For capacity-based services that remain billable while idle, include the
-full period from creation until deletion.
+  Agent runtime           LangGraph services and  Stateful orchestration,
+                          MCP servers on          authorized tools, human
+                          application compute     approval and audit
 
-## 4. Cost controls
+  Observability           Azure Monitor,          Metrics, logs, traces,
+                          Application Insights,   alerting, SLO reporting
+                          Log Analytics,          and incident diagnosis
+                          OpenTelemetry           
 
--   Set Azure Cost Management budgets and alerts before deployment where
-    supported.
--   Check remaining Free Trial credit and spending limits.
--   Do not deploy a service until its SKU and regional availability are
-    checked.
--   Use Container Apps scale-to-zero where feasible.
--   Terminate Databricks compute and SQL warehouses when not in use.
--   Avoid GPU compute and premium networking unless required.
--   Limit Log Analytics ingestion and retention.
--   Use small synthetic datasets and bounded test workloads.
--   Avoid leaving Azure AI Search or Event Hubs provisioned after
-    testing if not needed.
--   Keep a resource inventory with owner, purpose, creation date and
-    teardown action.
--   Run Terraform destroy only after preserving required code, state and
-    artifacts and confirming dependencies.
+  Network                 VNet, private           Network segmentation,
+                          endpoints, private DNS, private service access
+                          firewall/NAT as         and controlled egress
+                          required                
 
-## 5. Teardown checklist
+  Governance              Azure Policy, RBAC,     Policy enforcement,
+                          resource locks/tags and resource governance and
+                          audit                   accountability
 
-Before teardown: 1. Stop traffic and scheduled jobs. 2. Export or
-preserve required synthetic datasets, model artifacts and logs. 3.
-Confirm Terraform state is current and backed up securely. 4. Identify
-resources not managed by the Terraform state. 5. Check for retained
-backups, storage, logs, container images, snapshots and private
-networking resources. 6. Destroy resources in dependency-safe order. 7.
-Verify the resource group and subscription cost view for remaining
-billable resources.
+  Delivery                Terraform, GitHub       Repeatable
+                          Actions, OIDC           infrastructure and
+                                                  controlled application
+                                                  deployment
+  -----------------------------------------------------------------------
 
-Do not delete the Terraform state before the infrastructure has been
-reconciled and teardown is verified.
+## 4. Capacity assumptions for initial production sizing
 
-## 6. Approval gate
+The following is a planning profile, not a final SKU bill of materials:
 
-No Azure resources are to be created until the user explicitly
-approves: - The final resource inventory and architecture - Central US
-availability and quota checks - Exact SKU choices - The itemized
-short-duration cost estimate - The planned teardown procedure
+-   1,000 concurrent active client sessions as an initial load-design
+    baseline.
+-   100 requests/second sustained API throughput as a starting test
+    profile, with burst tests above baseline.
+-   Stateless API services scale horizontally.
+-   Transactional PostgreSQL capacity is sized using connection count,
+    write rate, query mix, storage growth and HA requirements.
+-   Event Hubs partitions and throughput are sized using average and
+    peak events/second, event size, retention and consumer parallelism.
+-   ADLS capacity is sized from daily ingest, retention, Delta table
+    growth, checkpoints and lifecycle policy.
+-   Databricks compute is sized by job duration, data volume,
+    concurrency and streaming freshness.
+-   AI Search capacity is sized by index size, vector dimensions, query
+    rate, indexing throughput and availability requirements.
+-   Foundry model deployment is sized using tokens/second, context
+    length, concurrency, model availability and latency requirements.
 
-**Budget ceiling:** to be confirmed by the user after itemized pricing
-validation. Earlier planning ranges are indicative only and are not an
-approved spend limit.
+A thousand concurrent sessions does not imply a thousand enterprise
+tenants. A thousand tenants require a separate tenant lifecycle,
+isolation and noisy-neighbour capacity model.
+
+## 5. Performance and service objectives
+
+Initial target objectives to validate:
+
+  -----------------------------------------------------------------------
+  Workload                            Initial target
+  ----------------------------------- -----------------------------------
+  Simple authenticated read API       p95 ≤ 300 ms
+
+  Synchronous transaction acceptance  p95 ≤ 500 ms, excluding
+                                      asynchronous analytics and external
+                                      payment rails
+
+  Fraud model inference               p95 ≤ 150 ms at the inference
+                                      service boundary, subject to
+                                      model/serving choice
+
+  Event publish acknowledgement       p95 ≤ 100 ms under defined event
+                                      load
+
+  Event-to-lakehouse freshness        Defined separately in
+                                      seconds/minutes based on streaming
+                                      architecture
+
+  Critical API availability           Initial objective 99.9% monthly,
+                                      subject to architecture and support
+                                      tier
+
+  Critical data recovery              Initial design objective RPO ≤ 15
+                                      minutes and RTO ≤ 4 hours where
+                                      supported and validated
+  -----------------------------------------------------------------------
+
+These are proposed engineering objectives, not measured performance,
+contractual SLAs or achieved production results. They require
+representative load tests, dependency measurements and failure
+exercises.
+
+## 6. Cost estimation and approval
+
+A production-oriented architecture can have materially different cost
+from the short-lived reference deployment. Costs are driven by
+provisioned capacity, HA/zone redundancy, search replicas and
+partitions, event throughput, database compute/storage, Databricks DBUs
+and underlying compute, model inference, network egress, private
+endpoints and log ingestion.
+
+Before provisioning: 1. Select the deployment profile. 2. Validate
+Central US service and SKU availability. 3. Confirm quotas and model
+deployment capacity. 4. Build an itemized estimate in the Azure Pricing
+Calculator. 5. Separate fixed hourly capacity charges from usage-based
+charges. 6. Calculate expected deployment-window cost and steady-state
+production cost separately. 7. Record trial credit applicability and any
+services not covered by trials. 8. Obtain explicit approval for the
+architecture and budget.
+
+Do not represent an indicative monthly range as a verified quote. The
+approved cost ceiling is established only after the SKU-level estimate
+is reviewed.
+
+## 7. Cost and operational controls
+
+-   Use autoscaling and scale-to-zero only where compatible with latency
+    and availability objectives.
+-   Apply Databricks job clusters or appropriate serverless/job compute
+    rather than idle interactive compute.
+-   Terminate unused Databricks compute and SQL warehouses.
+-   Configure database backup retention and storage lifecycle
+    intentionally.
+-   Set Log Analytics ingestion and retention controls.
+-   Use budget alerts and cost allocation tags per tenant, environment
+    and capability.
+-   Track AI tokens, model throughput, search capacity and agent tool
+    usage.
+-   Avoid unnecessary private endpoints, NAT, firewalls and dedicated
+    capacity in the reference deployment.
+-   Keep a complete resource inventory and explicit teardown procedure
+    for temporary environments.
+
+## 8. Teardown and recovery
+
+For temporary validation environments, preserve Terraform state, source
+code, selected synthetic datasets and required model artifacts before
+destruction. Identify resources outside Terraform, retained backups,
+storage, images, logs, private endpoints and search/event capacity.
+Destroy in dependency-safe order and verify the subscription cost view
+afterwards.
+
+Production environments are not dismantled as part of normal validation.
+They use controlled change, backup, recovery, retention and
+decommissioning procedures.
+
+## 9. Approval gate
+
+No resource is provisioned until the user explicitly approves: -
+Deployment profile and architecture - Resource inventory and exact
+SKUs - Central US availability and quotas - Itemized deployment and
+steady-state estimates - Security/network topology - Backup, recovery
+and teardown approach
