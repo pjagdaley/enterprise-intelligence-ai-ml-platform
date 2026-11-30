@@ -235,3 +235,22 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 .terraform.lock.hcl.backup
+# for csv file
+*.csv
+
+
+# Python generated files
+__pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Allow example environment files
+!.env.example
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
