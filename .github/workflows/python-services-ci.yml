@@ -21,8 +21,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  validate-services:
-    name: Validate ${{ matrix.service.name }}
+  validate-and-build:
+    name: ${{ matrix.service.name }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -31,12 +31,19 @@ jobs:
         service:
           - name: Customer Service
             path: applications/services/customer-service
+            image: customer-service
+
           - name: Account Service
             path: applications/services/account-service
+            image: account-service
+
           - name: Transaction Service
             path: applications/services/transaction-service
+            image: transaction-service
+
           - name: Fraud Inference Service
             path: applications/ai-services/fraud-inference-service
+            image: fraud-inference-service
 
     defaults:
       run:
@@ -59,6 +66,23 @@ jobs:
       - name: Validate Python syntax
         run: python -m compileall -q app
 
-      - name: Confirm application entry point
-        run: |
-          python -c "import ast; ast.parse(open('app/main.py', encoding='utf-8').read()); print('app/main.py syntax validated')"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service.path }}
+          file: ${{ matrix.service.path }}/Dockerfile
+          push: false
+          load: true
+          tags: ${{ matrix.service.image }}:${{ github.sha }}
+
+      - name: Scan Docker image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ matrix.service.image }}:${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
