@@ -17,7 +17,7 @@ resource "azurerm_storage_account" "state" {
   min_tls_version                 = "TLS1_2"
   allow_nested_items_to_be_public = false
   shared_access_key_enabled       = false
-  local_user_enabled = false
+  local_user_enabled              = false
   default_to_oauth_authentication = true
 
   blob_properties {
