@@ -1,0 +1,64 @@
+
+name: Python Services CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'applications/services/**'
+      - 'applications/ai-services/**'
+      - '.github/workflows/python-services-ci.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'applications/services/**'
+      - 'applications/ai-services/**'
+      - '.github/workflows/python-services-ci.yml'
+
+  workflow_dispatch:
+
+jobs:
+  validate-services:
+    name: Validate ${{ matrix.service.name }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - name: Customer Service
+            path: applications/services/customer-service
+          - name: Account Service
+            path: applications/services/account-service
+          - name: Transaction Service
+            path: applications/services/transaction-service
+          - name: Fraud Inference Service
+            path: applications/ai-services/fraud-inference-service
+
+    defaults:
+      run:
+        working-directory: ${{ matrix.service.path }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Validate Python syntax
+        run: python -m compileall -q app
+
+      - name: Confirm application entry point
+        run: |
+          python -c "import ast; ast.parse(open('app/main.py', encoding='utf-8').read()); print('app/main.py syntax validated')"
