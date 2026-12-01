@@ -92,6 +92,7 @@ jobs:
           ignore-unfixed: true
           exit-code: '0'
 
+  
   terraform-validation:
     name: Terraform Validation
     runs-on: ubuntu-latest
