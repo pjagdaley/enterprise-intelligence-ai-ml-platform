@@ -9,6 +9,7 @@ from app.schemas.transaction import (
 )
 from app.services import transaction_service
 
+
 router = APIRouter(
     prefix="/transactions",
     tags=["Transactions"],
@@ -33,12 +34,6 @@ def execute_transaction(
             detail=str(exc),
         ) from exc
 
-    except transaction_service.AccountNotActiveError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
-
     except transaction_service.InsufficientBalanceError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -54,6 +49,24 @@ def execute_transaction(
     except transaction_service.DuplicateRequestError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+    except transaction_service.AccountOperationRejectedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+    except transaction_service.TransactionReconciliationRequiredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+    except transaction_service.AccountServiceUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
 
