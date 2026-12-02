@@ -7,6 +7,10 @@ from app.core.config import settings
 from app.models.account import Account
 from app.schemas.account import AccountCreate
 
+from decimal import Decimal
+
+from sqlalchemy import update
+
 
 class CustomerNotFoundError(Exception):
     pass
@@ -101,3 +105,47 @@ def get_account_balance(
             Account.account_id == account_id
         )
     )
+
+def debit_account(
+    db: Session,
+    account_id: str,
+    amount: Decimal,
+) -> Account | None:
+
+    statement = (
+        update(Account)
+        .where(
+            Account.account_id == account_id,
+            Account.status == "ACTIVE",
+            Account.balance >= amount,
+        )
+        .values(balance=Account.balance - amount)
+        .returning(Account)
+    )
+
+    account = db.scalar(statement)
+    db.commit()
+
+    return account
+
+
+def credit_account(
+    db: Session,
+    account_id: str,
+    amount: Decimal,
+) -> Account | None:
+
+    statement = (
+        update(Account)
+        .where(
+            Account.account_id == account_id,
+            Account.status == "ACTIVE",
+        )
+        .values(balance=Account.balance + amount)
+        .returning(Account)
+    )
+
+    account = db.scalar(statement)
+    db.commit()
+
+    return account

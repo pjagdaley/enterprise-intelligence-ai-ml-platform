@@ -7,6 +7,7 @@ from app.schemas.account import (
     AccountBalanceResponse,
     AccountCreate,
     AccountResponse,
+    AccountTransactionRequest,
 )
 from app.services import account_service
 
@@ -102,3 +103,54 @@ def retrieve_account_balance(
         "currency": account.currency,
         "balance": account.balance,
     }
+
+@router.post(
+    "/{account_id}/debit",
+    response_model=AccountBalanceResponse,
+)
+def debit_account(
+    account_id: str,
+    request: AccountTransactionRequest,
+    db: Session = Depends(get_db),
+):
+    account = account_service.debit_account(
+        db, account_id, request.amount
+    )
+
+    if account is None:
+        existing = account_service.get_account(db, account_id)
+
+        if existing is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Account not found",
+            )
+
+        raise HTTPException(
+            status_code=400,
+            detail="Account is inactive or insufficient balance",
+        )
+
+    return account
+
+
+@router.post(
+    "/{account_id}/credit",
+    response_model=AccountBalanceResponse,
+)
+def credit_account(
+    account_id: str,
+    request: AccountTransactionRequest,
+    db: Session = Depends(get_db),
+):
+    account = account_service.credit_account(
+        db, account_id, request.amount
+    )
+
+    if account is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Account not found or inactive",
+        )
+
+    return account

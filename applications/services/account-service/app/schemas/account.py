@@ -39,3 +39,10 @@ class AccountBalanceResponse(BaseModel):
     account_number: str
     currency: str
     balance: Decimal
+
+class AccountTransactionRequest(BaseModel):
+    amount: Decimal = Field(
+        gt=Decimal("0.00"),
+        max_digits=18,
+        decimal_places=2,
+    )
