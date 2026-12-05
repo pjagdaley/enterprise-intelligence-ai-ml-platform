@@ -256,3 +256,4 @@ __pycache__/
 *.sqlite3
 
 /misc/
+repository-tree.txt
